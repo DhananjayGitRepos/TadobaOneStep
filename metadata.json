@@ -1,0 +1,6 @@
+{
+  "name": "Tadoba One Step Solution",
+  "description": "Wildlife Safari Tour Quotation, Invoice, Booking, Profit Analytics, and Automated Reminder Management System for Tadoba Andhari Tiger Reserve.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,478 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated agency user profile with RBAC role and pricing override permission.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "staff"] },
+        "canEditSellingPrice": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "email", "displayName", "role", "canEditSellingPrice", "active", "createdAt", "updatedAt"]
+    },
+    "CompanySettings": {
+      "title": "CompanySettings",
+      "description": "Agency profile, contact details, tax settings, banking, and automated email preferences.",
+      "type": "object",
+      "properties": {
+        "agencyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "logoDataUrl": { "type": "string", "maxLength": 200000 },
+        "officeAddress": { "type": "string", "maxLength": 500 },
+        "contactNumber": { "type": "string", "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "emailAddress": { "type": "string", "maxLength": 160 },
+        "website": { "type": "string", "maxLength": 160 },
+        "gstNumber": { "type": "string", "maxLength": 40 },
+        "panNumber": { "type": "string", "maxLength": 40 },
+        "bankAccountDetails": { "type": "string", "maxLength": 500 },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "paymentInstructions": { "type": "string", "maxLength": 1500 },
+        "termsAndConditions": { "type": "string", "maxLength": 3000 },
+        "authorizedSignatory": { "type": "string", "maxLength": 120 },
+        "defaultTaxEnabled": { "type": "boolean" },
+        "defaultTaxLabel": { "type": "string", "maxLength": 40 },
+        "defaultTaxRate": { "type": "number" },
+        "reminderDaysBefore": { "type": "number" },
+        "lateBookingRule": { "type": "string", "enum": ["pending", "send_immediately"] },
+        "autoRemindersEnabled": { "type": "boolean" },
+        "emailTemplateSubject": { "type": "string", "maxLength": 250 },
+        "emailTemplateIntro": { "type": "string", "maxLength": 1500 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["agencyName", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Agency customer record with contact and GST details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mobile": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 500 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 80 },
+        "gstNumber": { "type": "string", "maxLength": 40 },
+        "remarks": { "type": "string", "maxLength": 1000 },
+        "registrationDate": { "type": "string", "maxLength": 30 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "customerCode", "name", "mobile", "registrationDate", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "SafariRate": {
+      "title": "SafariRate",
+      "description": "Master rate configuration for Tadoba safari zones and shifts (customer-facing rates).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "zoneName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "shift": { "type": "string", "enum": ["Morning", "Evening"] },
+        "gypsyRate": { "type": "number" },
+        "permitCharges": { "type": "number" },
+        "guideCharges": { "type": "number" },
+        "additionalCharges": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "validFrom": { "type": "string", "maxLength": 30 },
+        "validUntil": { "type": "string", "maxLength": 30 },
+        "seasonCategory": { "type": "string", "maxLength": 60 },
+        "remarks": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "zoneName", "shift", "gypsyRate", "permitCharges", "guideCharges", "additionalCharges", "sellingPrice", "active", "createdAt", "updatedAt"]
+    },
+    "ResortRate": {
+      "title": "ResortRate",
+      "description": "Master rate configuration for resorts, room/villa categories, and meal plans.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resortName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "resortLocation": { "type": "string", "maxLength": 120 },
+        "roomCategory": { "type": "string", "enum": ["Standard Room", "Deluxe Room", "Premium Room", "Cottage", "Villa"] },
+        "mealPlan": { "type": "string", "enum": ["EP", "CP", "MAP", "AP"] },
+        "rateType": { "type": "string", "enum": ["Weekday", "Weekend", "Seasonal"] },
+        "ratePerNight": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "extraAdultCharge": { "type": "number" },
+        "extraChildCharge": { "type": "number" },
+        "extraBedCharge": { "type": "number" },
+        "validFrom": { "type": "string", "maxLength": 30 },
+        "validUntil": { "type": "string", "maxLength": 30 },
+        "seasonCategory": { "type": "string", "maxLength": 60 },
+        "remarks": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "resortName", "roomCategory", "mealPlan", "rateType", "ratePerNight", "sellingPrice", "active", "createdAt", "updatedAt"]
+    },
+    "ServiceRate": {
+      "title": "ServiceRate",
+      "description": "Master rate configuration for additional tour services and transfers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 500 },
+        "defaultQuantity": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "active": { "type": "boolean" },
+        "remarks": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "serviceName", "category", "sellingPrice", "active", "createdAt", "updatedAt"]
+    },
+    "InternalRateCost": {
+      "title": "InternalRateCost",
+      "description": "Admin-only internal supplier cost for a Rate Master entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rateType": { "type": "string", "enum": ["safari", "resort", "service"] },
+        "internalCost": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "rateType", "internalCost", "updatedAt"]
+    },
+    "RateHistory": {
+      "title": "RateHistory",
+      "description": "Audit trail of Rate Master pricing updates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rateType": { "type": "string", "enum": ["safari", "resort", "service"] },
+        "rateId": { "type": "string", "maxLength": 128 },
+        "itemLabel": { "type": "string", "maxLength": 200 },
+        "previousSellingPrice": { "type": "number" },
+        "newSellingPrice": { "type": "number" },
+        "changedByUid": { "type": "string", "maxLength": 128 },
+        "changedByName": { "type": "string", "maxLength": 120 },
+        "changedAt": { "type": "string" }
+      },
+      "required": ["id", "rateType", "rateId", "itemLabel", "newSellingPrice", "changedByUid", "changedAt"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Customer wildlife safari quotation with frozen historical pricing and hybrid rate sources.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quotationNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Pending", "Accepted", "Rejected", "Expired", "Converted to Invoice"] },
+        "quotationDate": { "type": "string", "maxLength": 30 },
+        "validUntil": { "type": "string", "maxLength": 30 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerSnapshot": { "type": "object" },
+        "tourDetails": { "type": "object" },
+        "safariItems": { "type": "array" },
+        "accommodationItems": { "type": "array" },
+        "extraPersonDetails": { "type": "object" },
+        "additionalServices": { "type": "array" },
+        "pricingSummary": { "type": "object" },
+        "convertedInvoiceId": { "type": "string", "maxLength": 128 },
+        "convertedInvoiceNumber": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "quotationNumber", "status", "quotationDate", "customerId", "customerSnapshot", "tourDetails", "safariItems", "accommodationItems", "extraPersonDetails", "additionalServices", "pricingSummary", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Confirmed customer invoice converted from a quotation or created directly.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "quotationId": { "type": "string", "maxLength": 128 },
+        "quotationNumber": { "type": "string", "maxLength": 40 },
+        "invoiceDate": { "type": "string", "maxLength": 30 },
+        "dueDate": { "type": "string", "maxLength": 30 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerSnapshot": { "type": "object" },
+        "tourDetails": { "type": "object" },
+        "safariItems": { "type": "array" },
+        "accommodationItems": { "type": "array" },
+        "extraPersonDetails": { "type": "object" },
+        "additionalServices": { "type": "array" },
+        "pricingSummary": { "type": "object" },
+        "totalPaid": { "type": "number" },
+        "outstandingBalance": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["Unpaid", "Partially Paid", "Fully Paid", "Refunded"] },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "invoiceNumber", "invoiceDate", "customerId", "customerSnapshot", "tourDetails", "safariItems", "accommodationItems", "extraPersonDetails", "additionalServices", "pricingSummary", "totalPaid", "outstandingBalance", "paymentStatus", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment or refund transaction linked to an invoice and customer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiptNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "invoiceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "paymentDate": { "type": "string", "maxLength": 30 },
+        "amount": { "type": "number" },
+        "mode": { "type": "string", "enum": ["Cash", "UPI", "Bank Transfer", "Credit/Debit Card", "Other"] },
+        "transactionRef": { "type": "string", "maxLength": 120 },
+        "remarks": { "type": "string", "maxLength": 500 },
+        "isRefund": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "receiptNumber", "invoiceId", "invoiceNumber", "customerId", "customerName", "paymentDate", "amount", "mode", "isRefund", "createdByUid", "createdAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Confirmed or tracked tour booking register entry with safari and resort summary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerMobile": { "type": "string", "maxLength": 30 },
+        "customerWhatsapp": { "type": "string", "maxLength": 30 },
+        "quotationId": { "type": "string", "maxLength": 128 },
+        "quotationNumber": { "type": "string", "maxLength": 40 },
+        "invoiceId": { "type": "string", "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "tourStartDate": { "type": "string", "maxLength": 30 },
+        "tourEndDate": { "type": "string", "maxLength": 30 },
+        "adults": { "type": "number" },
+        "children": { "type": "number" },
+        "totalGuests": { "type": "number" },
+        "safariEntries": { "type": "array" },
+        "accommodationEntries": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "advanceAmount": { "type": "number" },
+        "balanceAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["New Enquiry", "Quotation Sent", "Confirmation Pending", "Confirmed", "Partially Paid", "Fully Paid", "Completed", "Cancelled"] },
+        "remarks": { "type": "string", "maxLength": 1000 },
+        "confirmedAt": { "type": "string" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "bookingCode", "customerId", "customerName", "tourStartDate", "tourEndDate", "totalGuests", "safariEntries", "accommodationEntries", "totalAmount", "advanceAmount", "balanceAmount", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BookingHistory": {
+      "title": "BookingHistory",
+      "description": "Audit log of booking status transitions and edits.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "bookingCode": { "type": "string", "maxLength": 40 },
+        "previousStatus": { "type": "string", "maxLength": 60 },
+        "newStatus": { "type": "string", "maxLength": 60 },
+        "note": { "type": "string", "maxLength": 500 },
+        "changedByUid": { "type": "string", "maxLength": 128 },
+        "changedByName": { "type": "string", "maxLength": 120 },
+        "changedAt": { "type": "string" }
+      },
+      "required": ["id", "bookingId", "newStatus", "changedByUid", "changedAt"]
+    },
+    "FinancialLedger": {
+      "title": "FinancialLedger",
+      "description": "Admin-only internal cost, selling price, and net profit breakdown per quotation or booking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceType": { "type": "string", "enum": ["quotation", "invoice", "booking"] },
+        "referenceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "referenceNumber": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "tourStartDate": { "type": "string", "maxLength": 30 },
+        "safariInternalCost": { "type": "number" },
+        "safariSellingPrice": { "type": "number" },
+        "resortInternalCost": { "type": "number" },
+        "resortSellingPrice": { "type": "number" },
+        "serviceInternalCost": { "type": "number" },
+        "serviceSellingPrice": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "totalInternalCost": { "type": "number" },
+        "totalSellingPrice": { "type": "number" },
+        "netProfit": { "type": "number" },
+        "profitMarginPercent": { "type": "number" },
+        "safariZonesSummary": { "type": "string", "maxLength": 300 },
+        "resortsSummary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "referenceType", "referenceId", "totalInternalCost", "totalSellingPrice", "netProfit", "profitMarginPercent", "createdAt", "updatedAt"]
+    },
+    "TourReminderSetting": {
+      "title": "TourReminderSetting",
+      "description": "Automated 3-day pre-tour welcome email schedule record for confirmed bookings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "bookingCode": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "emailAddress": { "type": "string", "maxLength": 160 },
+        "tourStartDate": { "type": "string", "maxLength": 30 },
+        "scheduledDate": { "type": "string", "maxLength": 30 },
+        "reminderType": { "type": "string", "enum": ["3_day_welcome", "late_booking", "manual"] },
+        "emailStatus": { "type": "string", "enum": ["Scheduled", "Sent", "Failed", "Cancelled", "Skipped"] },
+        "sentAt": { "type": "string" },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "lateBookingFlag": { "type": "boolean" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "bookingId", "customerId", "tourStartDate", "scheduledDate", "reminderType", "emailStatus", "updatedAt"]
+    },
+    "EmailLog": {
+      "title": "EmailLog",
+      "description": "Audit trail of every transactional welcome email attempt and delivery result.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "bookingCode": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "recipientEmail": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 250 },
+        "provider": { "type": "string", "maxLength": 60 },
+        "providerMessageId": { "type": "string", "maxLength": 160 },
+        "deliveryStatus": { "type": "string", "enum": ["Sent", "Failed", "Skipped"] },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "sentAt": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "bookingId", "recipientEmail", "subject", "deliveryStatus", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Recent agency activity feed across quotations, invoices, payments, and bookings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actionType": { "type": "string", "maxLength": 60 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "entityNumber": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "actionType", "entityType", "summary", "actorUid", "createdAt"]
+    },
+    "Counter": {
+      "title": "Counter",
+      "description": "Atomic sequential number counter for quotations, invoices, bookings, receipts, and customers.",
+      "type": "object",
+      "properties": {
+        "seq": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["seq"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Agency user accounts and role assignments."
+    },
+    "/companySettings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySettings" },
+      "description": "Agency branding, tax defaults, bank details, and email template settings."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer directory records."
+    },
+    "/safariRates/{rateId}": {
+      "schema": { "$ref": "#/entities/SafariRate" },
+      "description": "Jungle safari zone and shift selling rate master."
+    },
+    "/resortRates/{rateId}": {
+      "schema": { "$ref": "#/entities/ResortRate" },
+      "description": "Resort, room, villa, and meal plan selling rate master."
+    },
+    "/serviceRates/{rateId}": {
+      "schema": { "$ref": "#/entities/ServiceRate" },
+      "description": "Additional services selling rate master."
+    },
+    "/internalRateCosts/{rateId}": {
+      "schema": { "$ref": "#/entities/InternalRateCost" },
+      "description": "Admin-only internal supplier costs for Rate Master entries."
+    },
+    "/rateHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/RateHistory" },
+      "description": "Historical audit log of Rate Master edits."
+    },
+    "/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/Quotation" },
+      "description": "Customer safari quotations with frozen applied rates."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Invoices generated from quotations or direct billing."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Payment and receipt records linked to invoices."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Confirmed and tracked wildlife tour bookings."
+    },
+    "/bookingHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/BookingHistory" },
+      "description": "Booking status change history."
+    },
+    "/financialLedgers/{ledgerId}": {
+      "schema": { "$ref": "#/entities/FinancialLedger" },
+      "description": "Admin-only internal cost and net profit records."
+    },
+    "/tourReminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/TourReminderSetting" },
+      "description": "Scheduled 3-day pre-tour welcome email reminders."
+    },
+    "/emailLogs/{logId}": {
+      "schema": { "$ref": "#/entities/EmailLog" },
+      "description": "Email delivery history and provider audit logs."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Agency operational activity stream."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/Counter" },
+      "description": "Sequential code counters for documents."
+    }
+  }
+}

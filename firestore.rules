@@ -1,0 +1,711 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() && request.auth.token.email == 'truesathivehicleinsurance@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn();
+    }
+
+    function isStaffOrAdmin() {
+      return isSignedIn();
+    }
+
+    function isValidTimestampOnCreate(data) {
+      return data.createdAt is timestamp && data.createdAt == request.time &&
+             data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidTimestampOnUpdate(data) {
+      return data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function strOpt(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function strReq(data, key, minLen, maxLen) {
+      return (key in data) && data[key] is string && data[key].size() >= minLen && data[key].size() <= maxLen;
+    }
+
+    function numReq(data, key) {
+      return (key in data) && (data[key] is int || data[key] is float);
+    }
+
+    function boolReq(data, key) {
+      return (key in data) && data[key] is bool;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'canEditSellingPrice', 'active', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'canEditSellingPrice', 'active', 'createdAt', 'updatedAt']) &&
+             isValidId(data.uid) && data.uid == uid &&
+             strReq(data, 'email', 3, 200) &&
+             strReq(data, 'displayName', 1, 120) &&
+             (data.role == 'admin' || data.role == 'staff') &&
+             boolReq(data, 'canEditSellingPrice') &&
+             boolReq(data, 'active');
+    }
+
+    function isValidCompanySettings(data) {
+      return data.keys().hasAll(['agencyName', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'agencyName', 'logoDataUrl', 'officeAddress', 'contactNumber', 'whatsappNumber',
+               'emailAddress', 'website', 'gstNumber', 'panNumber', 'bankAccountDetails',
+               'upiId', 'paymentInstructions', 'termsAndConditions', 'authorizedSignatory',
+               'defaultTaxEnabled', 'defaultTaxLabel', 'defaultTaxRate', 'reminderDaysBefore',
+               'lateBookingRule', 'autoRemindersEnabled', 'emailTemplateSubject',
+               'emailTemplateIntro', 'updatedAt', 'updatedBy'
+             ]) &&
+             strReq(data, 'agencyName', 1, 160) &&
+             strOpt(data, 'logoDataUrl', 200000) &&
+             strOpt(data, 'officeAddress', 500) &&
+             strOpt(data, 'contactNumber', 40) &&
+             strOpt(data, 'whatsappNumber', 40) &&
+             strOpt(data, 'emailAddress', 160) &&
+             strOpt(data, 'website', 160) &&
+             strOpt(data, 'gstNumber', 40) &&
+             strOpt(data, 'panNumber', 40) &&
+             strOpt(data, 'bankAccountDetails', 500) &&
+             strOpt(data, 'upiId', 120) &&
+             strOpt(data, 'paymentInstructions', 1500) &&
+             strOpt(data, 'termsAndConditions', 3000) &&
+             strOpt(data, 'authorizedSignatory', 120) &&
+             strOpt(data, 'defaultTaxLabel', 40) &&
+             strOpt(data, 'emailTemplateSubject', 250) &&
+             strOpt(data, 'emailTemplateIntro', 1500) &&
+             strOpt(data, 'updatedBy', 120) &&
+             (!('defaultTaxEnabled' in data) || data.defaultTaxEnabled is bool) &&
+             (!('autoRemindersEnabled' in data) || data.autoRemindersEnabled is bool) &&
+             (!('defaultTaxRate' in data) || data.defaultTaxRate is int || data.defaultTaxRate is float) &&
+             (!('reminderDaysBefore' in data) || data.reminderDaysBefore is int || data.reminderDaysBefore is float) &&
+             (!('lateBookingRule' in data) || data.lateBookingRule in ['pending', 'send_immediately']) &&
+             data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidCustomer(data, docId) {
+      return data.keys().hasAll(['id', 'customerCode', 'name', 'mobile', 'registrationDate', 'createdByUid', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'id', 'customerCode', 'name', 'mobile', 'whatsapp', 'email', 'address',
+               'city', 'state', 'country', 'gstNumber', 'remarks', 'registrationDate',
+               'createdByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             strReq(data, 'customerCode', 1, 40) &&
+             strReq(data, 'name', 1, 160) &&
+             strReq(data, 'mobile', 5, 30) &&
+             strOpt(data, 'whatsapp', 30) &&
+             strOpt(data, 'email', 160) &&
+             strOpt(data, 'address', 500) &&
+             strOpt(data, 'city', 80) &&
+             strOpt(data, 'state', 80) &&
+             strOpt(data, 'country', 80) &&
+             strOpt(data, 'gstNumber', 40) &&
+             strOpt(data, 'remarks', 1000) &&
+             strReq(data, 'registrationDate', 4, 30) &&
+             isValidId(data.createdByUid);
+    }
+
+    function isValidSafariRate(data, docId) {
+      return data.keys().hasAll(['id', 'zoneName', 'shift', 'gypsyRate', 'permitCharges', 'guideCharges', 'additionalCharges', 'sellingPrice', 'active', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'id', 'zoneName', 'shift', 'gypsyRate', 'permitCharges', 'guideCharges',
+               'additionalCharges', 'sellingPrice', 'validFrom', 'validUntil',
+               'seasonCategory', 'remarks', 'active', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             strReq(data, 'zoneName', 1, 100) &&
+             data.shift in ['Morning', 'Evening'] &&
+             numReq(data, 'gypsyRate') && data.gypsyRate >= 0 &&
+             numReq(data, 'permitCharges') && data.permitCharges >= 0 &&
+             numReq(data, 'guideCharges') && data.guideCharges >= 0 &&
+             numReq(data, 'additionalCharges') && data.additionalCharges >= 0 &&
+             numReq(data, 'sellingPrice') && data.sellingPrice >= 0 &&
+             strOpt(data, 'validFrom', 30) &&
+             strOpt(data, 'validUntil', 30) &&
+             strOpt(data, 'seasonCategory', 60) &&
+             strOpt(data, 'remarks', 500) &&
+             boolReq(data, 'active');
+    }
+
+    function isValidResortRate(data, docId) {
+      return data.keys().hasAll(['id', 'resortName', 'roomCategory', 'mealPlan', 'rateType', 'ratePerNight', 'sellingPrice', 'active', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'id', 'resortName', 'resortLocation', 'roomCategory', 'mealPlan', 'rateType',
+               'ratePerNight', 'sellingPrice', 'extraAdultCharge', 'extraChildCharge',
+               'extraBedCharge', 'validFrom', 'validUntil', 'seasonCategory', 'remarks',
+               'active', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             strReq(data, 'resortName', 1, 160) &&
+             strOpt(data, 'resortLocation', 120) &&
+             data.roomCategory in ['Standard Room', 'Deluxe Room', 'Premium Room', 'Cottage', 'Villa'] &&
+             data.mealPlan in ['EP', 'CP', 'MAP', 'AP'] &&
+             data.rateType in ['Weekday', 'Weekend', 'Seasonal'] &&
+             numReq(data, 'ratePerNight') && data.ratePerNight >= 0 &&
+             numReq(data, 'sellingPrice') && data.sellingPrice >= 0 &&
+             (!('extraAdultCharge' in data) || ((data.extraAdultCharge is int || data.extraAdultCharge is float) && data.extraAdultCharge >= 0)) &&
+             (!('extraChildCharge' in data) || ((data.extraChildCharge is int || data.extraChildCharge is float) && data.extraChildCharge >= 0)) &&
+             (!('extraBedCharge' in data) || ((data.extraBedCharge is int || data.extraBedCharge is float) && data.extraBedCharge >= 0)) &&
+             strOpt(data, 'validFrom', 30) &&
+             strOpt(data, 'validUntil', 30) &&
+             strOpt(data, 'seasonCategory', 60) &&
+             strOpt(data, 'remarks', 500) &&
+             boolReq(data, 'active');
+    }
+
+    function isValidServiceRate(data, docId) {
+      return data.keys().hasAll(['id', 'serviceName', 'category', 'sellingPrice', 'active', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'id', 'serviceName', 'category', 'description', 'defaultQuantity',
+               'sellingPrice', 'active', 'remarks', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             strReq(data, 'serviceName', 1, 160) &&
+             strReq(data, 'category', 1, 80) &&
+             strOpt(data, 'description', 500) &&
+             (!('defaultQuantity' in data) || ((data.defaultQuantity is int || data.defaultQuantity is float) && data.defaultQuantity >= 0)) &&
+             numReq(data, 'sellingPrice') && data.sellingPrice >= 0 &&
+             boolReq(data, 'active') &&
+             strOpt(data, 'remarks', 500);
+    }
+
+    function isValidInternalRateCost(data, docId) {
+      return data.keys().hasAll(['id', 'rateType', 'internalCost', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'rateType', 'internalCost', 'updatedAt']) &&
+             isValidId(data.id) && data.id == docId &&
+             data.rateType in ['safari', 'resort', 'service'] &&
+             numReq(data, 'internalCost') && data.internalCost >= 0 &&
+             data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidRateHistory(data, docId) {
+      return data.keys().hasAll(['id', 'rateType', 'rateId', 'itemLabel', 'newSellingPrice', 'changedByUid', 'changedAt']) &&
+             data.keys().hasOnly(['id', 'rateType', 'rateId', 'itemLabel', 'previousSellingPrice', 'newSellingPrice', 'changedByUid', 'changedByName', 'changedAt']) &&
+             isValidId(data.id) && data.id == docId &&
+             data.rateType in ['safari', 'resort', 'service'] &&
+             isValidId(data.rateId) &&
+             strReq(data, 'itemLabel', 1, 200) &&
+             numReq(data, 'newSellingPrice') &&
+             (!('previousSellingPrice' in data) || data.previousSellingPrice is int || data.previousSellingPrice is float) &&
+             isValidId(data.changedByUid) &&
+             strOpt(data, 'changedByName', 120) &&
+             data.changedAt is timestamp && data.changedAt == request.time;
+    }
+
+    function isValidQuotation(data, docId) {
+      return data.keys().hasAll([
+               'id', 'quotationNumber', 'status', 'quotationDate', 'customerId',
+               'customerSnapshot', 'tourDetails', 'safariItems', 'accommodationItems',
+               'extraPersonDetails', 'additionalServices', 'pricingSummary',
+               'createdByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'quotationNumber', 'status', 'quotationDate', 'validUntil', 'customerId',
+               'customerSnapshot', 'tourDetails', 'safariItems', 'accommodationItems',
+               'extraPersonDetails', 'additionalServices', 'pricingSummary',
+               'convertedInvoiceId', 'convertedInvoiceNumber', 'createdByUid',
+               'createdByName', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             strReq(data, 'quotationNumber', 1, 40) &&
+             data.status in ['Draft', 'Sent', 'Pending', 'Accepted', 'Rejected', 'Expired', 'Converted to Invoice'] &&
+             strReq(data, 'quotationDate', 4, 30) &&
+             strOpt(data, 'validUntil', 30) &&
+             isValidId(data.customerId) &&
+             data.customerSnapshot is map &&
+             data.tourDetails is map &&
+             data.safariItems is list && data.safariItems.size() <= 40 &&
+             (data.safariItems.size() == 0 || data.safariItems[0] is map) &&
+             data.accommodationItems is list && data.accommodationItems.size() <= 20 &&
+             (data.accommodationItems.size() == 0 || data.accommodationItems[0] is map) &&
+             data.extraPersonDetails is map &&
+             data.additionalServices is list && data.additionalServices.size() <= 30 &&
+             (data.additionalServices.size() == 0 || data.additionalServices[0] is map) &&
+             data.pricingSummary is map &&
+             strOpt(data, 'convertedInvoiceId', 128) &&
+             strOpt(data, 'convertedInvoiceNumber', 40) &&
+             isValidId(data.createdByUid) &&
+             strOpt(data, 'createdByName', 120);
+    }
+
+    function isValidInvoice(data, docId) {
+      return data.keys().hasAll([
+               'id', 'invoiceNumber', 'invoiceDate', 'customerId', 'customerSnapshot',
+               'tourDetails', 'safariItems', 'accommodationItems', 'extraPersonDetails',
+               'additionalServices', 'pricingSummary', 'totalPaid', 'outstandingBalance',
+               'paymentStatus', 'createdByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'invoiceNumber', 'quotationId', 'quotationNumber', 'invoiceDate', 'dueDate',
+               'customerId', 'customerSnapshot', 'tourDetails', 'safariItems', 'accommodationItems',
+               'extraPersonDetails', 'additionalServices', 'pricingSummary', 'totalPaid',
+               'outstandingBalance', 'paymentStatus', 'notes', 'createdByUid', 'createdByName',
+               'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             strReq(data, 'invoiceNumber', 1, 40) &&
+             strOpt(data, 'quotationId', 128) &&
+             strOpt(data, 'quotationNumber', 40) &&
+             strReq(data, 'invoiceDate', 4, 30) &&
+             strOpt(data, 'dueDate', 30) &&
+             isValidId(data.customerId) &&
+             data.customerSnapshot is map &&
+             data.tourDetails is map &&
+             data.safariItems is list && data.safariItems.size() <= 40 &&
+             (data.safariItems.size() == 0 || data.safariItems[0] is map) &&
+             data.accommodationItems is list && data.accommodationItems.size() <= 20 &&
+             (data.accommodationItems.size() == 0 || data.accommodationItems[0] is map) &&
+             data.extraPersonDetails is map &&
+             data.additionalServices is list && data.additionalServices.size() <= 30 &&
+             (data.additionalServices.size() == 0 || data.additionalServices[0] is map) &&
+             data.pricingSummary is map &&
+             numReq(data, 'totalPaid') && data.totalPaid >= 0 &&
+             numReq(data, 'outstandingBalance') &&
+             data.paymentStatus in ['Unpaid', 'Partially Paid', 'Fully Paid', 'Refunded'] &&
+             strOpt(data, 'notes', 1500) &&
+             isValidId(data.createdByUid) &&
+             strOpt(data, 'createdByName', 120);
+    }
+
+    function isValidPayment(data, docId) {
+      return data.keys().hasAll([
+               'id', 'receiptNumber', 'invoiceId', 'invoiceNumber', 'customerId',
+               'customerName', 'paymentDate', 'amount', 'mode', 'isRefund',
+               'createdByUid', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'receiptNumber', 'invoiceId', 'invoiceNumber', 'customerId',
+               'customerName', 'paymentDate', 'amount', 'mode', 'transactionRef',
+               'remarks', 'isRefund', 'createdByUid', 'createdByName', 'createdAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             strReq(data, 'receiptNumber', 1, 40) &&
+             isValidId(data.invoiceId) &&
+             strReq(data, 'invoiceNumber', 1, 40) &&
+             isValidId(data.customerId) &&
+             strReq(data, 'customerName', 1, 160) &&
+             strReq(data, 'paymentDate', 4, 30) &&
+             numReq(data, 'amount') && data.amount > 0 &&
+             data.mode in ['Cash', 'UPI', 'Bank Transfer', 'Credit/Debit Card', 'Other'] &&
+             strOpt(data, 'transactionRef', 120) &&
+             strOpt(data, 'remarks', 500) &&
+             boolReq(data, 'isRefund') &&
+             isValidId(data.createdByUid) &&
+             strOpt(data, 'createdByName', 120) &&
+             data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidBooking(data, docId) {
+      return data.keys().hasAll([
+               'id', 'bookingCode', 'customerId', 'customerName', 'tourStartDate',
+               'tourEndDate', 'totalGuests', 'safariEntries', 'accommodationEntries',
+               'totalAmount', 'advanceAmount', 'balanceAmount', 'status',
+               'createdByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'bookingCode', 'customerId', 'customerName', 'customerEmail',
+               'customerMobile', 'customerWhatsapp', 'quotationId', 'quotationNumber',
+               'invoiceId', 'invoiceNumber', 'tourStartDate', 'tourEndDate', 'adults',
+               'children', 'totalGuests', 'safariEntries', 'accommodationEntries',
+               'totalAmount', 'advanceAmount', 'balanceAmount', 'status', 'remarks',
+               'confirmedAt', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             strReq(data, 'bookingCode', 1, 40) &&
+             isValidId(data.customerId) &&
+             strReq(data, 'customerName', 1, 160) &&
+             strOpt(data, 'customerEmail', 160) &&
+             strOpt(data, 'customerMobile', 30) &&
+             strOpt(data, 'customerWhatsapp', 30) &&
+             strOpt(data, 'quotationId', 128) &&
+             strOpt(data, 'quotationNumber', 40) &&
+             strOpt(data, 'invoiceId', 128) &&
+             strOpt(data, 'invoiceNumber', 40) &&
+             strReq(data, 'tourStartDate', 4, 30) &&
+             strReq(data, 'tourEndDate', 4, 30) &&
+             (!('adults' in data) || data.adults is int || data.adults is float) &&
+             (!('children' in data) || data.children is int || data.children is float) &&
+             numReq(data, 'totalGuests') && data.totalGuests >= 0 &&
+             data.safariEntries is list && data.safariEntries.size() <= 40 &&
+             (data.safariEntries.size() == 0 || data.safariEntries[0] is map) &&
+             data.accommodationEntries is list && data.accommodationEntries.size() <= 20 &&
+             (data.accommodationEntries.size() == 0 || data.accommodationEntries[0] is map) &&
+             numReq(data, 'totalAmount') && data.totalAmount >= 0 &&
+             numReq(data, 'advanceAmount') && data.advanceAmount >= 0 &&
+             numReq(data, 'balanceAmount') &&
+             data.status in ['New Enquiry', 'Quotation Sent', 'Confirmation Pending', 'Confirmed', 'Partially Paid', 'Fully Paid', 'Completed', 'Cancelled'] &&
+             strOpt(data, 'remarks', 1000) &&
+             strOpt(data, 'confirmedAt', 60) &&
+             isValidId(data.createdByUid) &&
+             strOpt(data, 'createdByName', 120);
+    }
+
+    function isValidBookingHistory(data, docId) {
+      return data.keys().hasAll(['id', 'bookingId', 'newStatus', 'changedByUid', 'changedAt']) &&
+             data.keys().hasOnly(['id', 'bookingId', 'bookingCode', 'previousStatus', 'newStatus', 'note', 'changedByUid', 'changedByName', 'changedAt']) &&
+             isValidId(data.id) && data.id == docId &&
+             isValidId(data.bookingId) &&
+             strOpt(data, 'bookingCode', 40) &&
+             strOpt(data, 'previousStatus', 60) &&
+             strReq(data, 'newStatus', 1, 60) &&
+             strOpt(data, 'note', 500) &&
+             isValidId(data.changedByUid) &&
+             strOpt(data, 'changedByName', 120) &&
+             data.changedAt is timestamp && data.changedAt == request.time;
+    }
+
+    function isValidFinancialLedger(data, docId) {
+      return data.keys().hasAll(['id', 'referenceType', 'referenceId', 'totalInternalCost', 'totalSellingPrice', 'netProfit', 'profitMarginPercent', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'id', 'referenceType', 'referenceId', 'referenceNumber', 'customerId',
+               'customerName', 'tourStartDate', 'safariInternalCost', 'safariSellingPrice',
+               'resortInternalCost', 'resortSellingPrice', 'serviceInternalCost',
+               'serviceSellingPrice', 'discountAmount', 'totalInternalCost',
+               'totalSellingPrice', 'netProfit', 'profitMarginPercent',
+               'safariZonesSummary', 'resortsSummary', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             data.referenceType in ['quotation', 'invoice', 'booking'] &&
+             isValidId(data.referenceId) &&
+             strOpt(data, 'referenceNumber', 40) &&
+             strOpt(data, 'customerId', 128) &&
+             strOpt(data, 'customerName', 160) &&
+             strOpt(data, 'tourStartDate', 30) &&
+             numReq(data, 'totalInternalCost') &&
+             numReq(data, 'totalSellingPrice') &&
+             numReq(data, 'netProfit') &&
+             numReq(data, 'profitMarginPercent') &&
+             strOpt(data, 'safariZonesSummary', 300) &&
+             strOpt(data, 'resortsSummary', 300);
+    }
+
+    function isValidTourReminder(data, docId) {
+      return data.keys().hasAll(['id', 'bookingId', 'customerId', 'tourStartDate', 'scheduledDate', 'reminderType', 'emailStatus', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'id', 'bookingId', 'bookingCode', 'customerId', 'customerName',
+               'emailAddress', 'tourStartDate', 'scheduledDate', 'reminderType',
+               'emailStatus', 'sentAt', 'errorMessage', 'lateBookingFlag', 'updatedAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             isValidId(data.bookingId) &&
+             strOpt(data, 'bookingCode', 40) &&
+             isValidId(data.customerId) &&
+             strOpt(data, 'customerName', 160) &&
+             strOpt(data, 'emailAddress', 160) &&
+             strReq(data, 'tourStartDate', 4, 30) &&
+             strReq(data, 'scheduledDate', 4, 30) &&
+             data.reminderType in ['3_day_welcome', 'late_booking', 'manual'] &&
+             data.emailStatus in ['Scheduled', 'Sent', 'Failed', 'Cancelled', 'Skipped'] &&
+             strOpt(data, 'sentAt', 60) &&
+             strOpt(data, 'errorMessage', 500) &&
+             (!('lateBookingFlag' in data) || data.lateBookingFlag is bool) &&
+             data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidEmailLog(data, docId) {
+      return data.keys().hasAll(['id', 'bookingId', 'recipientEmail', 'subject', 'deliveryStatus', 'createdAt']) &&
+             data.keys().hasOnly([
+               'id', 'bookingId', 'bookingCode', 'customerId', 'customerName',
+               'recipientEmail', 'subject', 'provider', 'providerMessageId',
+               'deliveryStatus', 'errorMessage', 'sentAt', 'createdAt'
+             ]) &&
+             isValidId(data.id) && data.id == docId &&
+             isValidId(data.bookingId) &&
+             strOpt(data, 'bookingCode', 40) &&
+             strOpt(data, 'customerId', 128) &&
+             strOpt(data, 'customerName', 160) &&
+             strOpt(data, 'recipientEmail', 160) &&
+             strReq(data, 'subject', 1, 250) &&
+             strOpt(data, 'provider', 60) &&
+             strOpt(data, 'providerMessageId', 160) &&
+             data.deliveryStatus in ['Sent', 'Failed', 'Skipped'] &&
+             strOpt(data, 'errorMessage', 500) &&
+             strOpt(data, 'sentAt', 60) &&
+             data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidActivityLog(data, docId) {
+      return data.keys().hasAll(['id', 'actionType', 'entityType', 'summary', 'actorUid', 'createdAt']) &&
+             data.keys().hasOnly(['id', 'actionType', 'entityType', 'entityId', 'entityNumber', 'summary', 'actorUid', 'actorName', 'createdAt']) &&
+             isValidId(data.id) && data.id == docId &&
+             strReq(data, 'actionType', 1, 60) &&
+             strReq(data, 'entityType', 1, 60) &&
+             strOpt(data, 'entityId', 128) &&
+             strOpt(data, 'entityNumber', 60) &&
+             strReq(data, 'summary', 1, 300) &&
+             isValidId(data.actorUid) &&
+             strOpt(data, 'actorName', 120) &&
+             data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidCounter(data) {
+      return data.keys().hasAll(['seq']) &&
+             data.keys().hasOnly(['seq', 'updatedAt']) &&
+             numReq(data, 'seq') && data.seq >= 1 &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt == request.time));
+    }
+
+    // 4. Connection Probe
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // 5. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) &&
+        isValidUser(incoming(), userId) &&
+        isValidTimestampOnCreate(incoming()) && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().email == request.auth.token.email &&
+            incoming().role == 'admin' &&
+            incoming().active == true &&
+            incoming().canEditSellingPrice == true
+          )
+        );
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUser(incoming(), userId) &&
+        isValidTimestampOnUpdate(incoming()) &&
+        incoming().uid == existing().uid && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /companySettings/{settingId} {
+      allow get: if isValidId(settingId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin();
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidCompanySettings(incoming());
+      allow delete: if false;
+    }
+
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(customerId) && isStaffOrAdmin() &&
+        isValidCustomer(incoming(), customerId) &&
+        incoming().createdByUid == request.auth.uid &&
+        isValidTimestampOnCreate(incoming());
+      allow update: if isValidId(customerId) && isStaffOrAdmin() &&
+        isValidCustomer(incoming(), customerId) &&
+        incoming().createdByUid == existing().createdByUid &&
+        isValidTimestampOnUpdate(incoming());
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    match /safariRates/{rateId} {
+      allow get: if isValidId(rateId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(rateId) && isAdmin() &&
+        isValidSafariRate(incoming(), rateId) &&
+        isValidTimestampOnCreate(incoming());
+      allow update: if isValidId(rateId) && isAdmin() &&
+        isValidSafariRate(incoming(), rateId) &&
+        isValidTimestampOnUpdate(incoming());
+      allow delete: if isValidId(rateId) && isAdmin();
+    }
+
+    match /resortRates/{rateId} {
+      allow get: if isValidId(rateId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(rateId) && isAdmin() &&
+        isValidResortRate(incoming(), rateId) &&
+        isValidTimestampOnCreate(incoming());
+      allow update: if isValidId(rateId) && isAdmin() &&
+        isValidResortRate(incoming(), rateId) &&
+        isValidTimestampOnUpdate(incoming());
+      allow delete: if isValidId(rateId) && isAdmin();
+    }
+
+    match /serviceRates/{rateId} {
+      allow get: if isValidId(rateId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(rateId) && isAdmin() &&
+        isValidServiceRate(incoming(), rateId) &&
+        isValidTimestampOnCreate(incoming());
+      allow update: if isValidId(rateId) && isAdmin() &&
+        isValidServiceRate(incoming(), rateId) &&
+        isValidTimestampOnUpdate(incoming());
+      allow delete: if isValidId(rateId) && isAdmin();
+    }
+
+    match /internalRateCosts/{rateId} {
+      allow get: if isValidId(rateId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(rateId) && isAdmin() && isValidInternalRateCost(incoming(), rateId);
+      allow delete: if isValidId(rateId) && isAdmin();
+    }
+
+    match /rateHistory/{historyId} {
+      allow get: if isValidId(historyId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(historyId) && isAdmin() &&
+        isValidRateHistory(incoming(), historyId) &&
+        incoming().changedByUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /quotations/{quotationId} {
+      allow get: if isValidId(quotationId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(quotationId) && isStaffOrAdmin() &&
+        isValidQuotation(incoming(), quotationId) &&
+        incoming().createdByUid == request.auth.uid &&
+        isValidTimestampOnCreate(incoming());
+      allow update: if isValidId(quotationId) && isStaffOrAdmin() &&
+        isValidQuotation(incoming(), quotationId) &&
+        incoming().createdByUid == existing().createdByUid &&
+        isValidTimestampOnUpdate(incoming()) && (
+          isAdmin() ||
+          (existing().status != 'Converted to Invoice' && existing().status != 'Rejected')
+        );
+      allow delete: if isValidId(quotationId) && isStaffOrAdmin() &&
+        (isAdmin() || existing().status == 'Draft');
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(invoiceId) && isStaffOrAdmin() &&
+        isValidInvoice(incoming(), invoiceId) &&
+        incoming().createdByUid == request.auth.uid &&
+        isValidTimestampOnCreate(incoming());
+      allow update: if isValidId(invoiceId) && isStaffOrAdmin() &&
+        isValidInvoice(incoming(), invoiceId) &&
+        incoming().createdByUid == existing().createdByUid &&
+        isValidTimestampOnUpdate(incoming()) && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalPaid', 'outstandingBalance', 'paymentStatus', 'notes', 'updatedAt'])
+        );
+      allow delete: if isValidId(invoiceId) && isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(paymentId) && isStaffOrAdmin() &&
+        isValidPayment(incoming(), paymentId) &&
+        incoming().createdByUid == request.auth.uid &&
+        exists(/databases/$(database)/documents/invoices/$(incoming().invoiceId));
+      allow update: if false;
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(bookingId) && isStaffOrAdmin() &&
+        isValidBooking(incoming(), bookingId) &&
+        incoming().createdByUid == request.auth.uid &&
+        isValidTimestampOnCreate(incoming());
+      allow update: if isValidId(bookingId) && isStaffOrAdmin() &&
+        isValidBooking(incoming(), bookingId) &&
+        incoming().createdByUid == existing().createdByUid &&
+        isValidTimestampOnUpdate(incoming()) && (
+          isAdmin() ||
+          (existing().status != 'Cancelled' && existing().status != 'Completed')
+        );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    match /bookingHistory/{historyId} {
+      allow get: if isValidId(historyId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(historyId) && isStaffOrAdmin() &&
+        isValidBookingHistory(incoming(), historyId) &&
+        incoming().changedByUid == request.auth.uid &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().bookingId));
+      allow update, delete: if false;
+    }
+
+    match /financialLedgers/{ledgerId} {
+      allow get: if isValidId(ledgerId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(ledgerId) && isAdmin() &&
+        isValidFinancialLedger(incoming(), ledgerId) &&
+        isValidTimestampOnCreate(incoming());
+      allow update: if isValidId(ledgerId) && isAdmin() &&
+        isValidFinancialLedger(incoming(), ledgerId) &&
+        isValidTimestampOnUpdate(incoming());
+      allow delete: if isValidId(ledgerId) && isAdmin();
+    }
+
+    match /tourReminders/{reminderId} {
+      allow get: if isValidId(reminderId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create, update: if isValidId(reminderId) && isStaffOrAdmin() &&
+        isValidTourReminder(incoming(), reminderId);
+      allow delete: if isValidId(reminderId) && isAdmin();
+    }
+
+    match /emailLogs/{logId} {
+      allow get: if isValidId(logId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(logId) && isStaffOrAdmin() &&
+        isValidEmailLog(incoming(), logId);
+      allow update, delete: if false;
+    }
+
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isStaffOrAdmin();
+      allow list: if isStaffOrAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(logId) && isStaffOrAdmin() &&
+        isValidActivityLog(incoming(), logId) &&
+        incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /counters/{counterId} {
+      allow get: if isValidId(counterId) && isStaffOrAdmin();
+      allow list: if false;
+      allow create, update: if isValidId(counterId) && isStaffOrAdmin() && isValidCounter(incoming());
+      allow delete: if false;
+    }
+  }
+}
