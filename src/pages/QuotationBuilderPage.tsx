@@ -293,20 +293,27 @@ export function QuotationBuilderPage({
     mealPlan: MealPlan,
     checkInDate: string,
   ): ResortRate | undefined => {
+    const normalized = resortName.trim().toLowerCase();
+    if (!normalized) return undefined;
     const tier = isWeekendDate(checkInDate) ? 'Weekend' : 'Weekday';
     return (
       activeResorts.find(
         (r) =>
-          r.resortName === resortName &&
+          r.resortName.trim().toLowerCase() === normalized &&
           r.roomCategory === roomCategory &&
           r.mealPlan === mealPlan &&
           r.rateType === tier,
       ) ||
       activeResorts.find(
-        (r) => r.resortName === resortName && r.roomCategory === roomCategory && r.mealPlan === mealPlan,
+        (r) =>
+          r.resortName.trim().toLowerCase() === normalized &&
+          r.roomCategory === roomCategory &&
+          r.mealPlan === mealPlan,
       ) ||
-      activeResorts.find((r) => r.resortName === resortName && r.roomCategory === roomCategory) ||
-      activeResorts.find((r) => r.resortName === resortName)
+      activeResorts.find(
+        (r) => r.resortName.trim().toLowerCase() === normalized && r.roomCategory === roomCategory,
+      ) ||
+      activeResorts.find((r) => r.resortName.trim().toLowerCase() === normalized)
     );
   };
 
@@ -315,7 +322,7 @@ export function QuotationBuilderPage({
     const checkIn = tourDetails.startDate || todayIso();
     const checkOut = tourDetails.endDate || addDaysIso(checkIn, 2);
     const nights = Math.max(1, calculateNightsBetween(checkIn, checkOut));
-    const ratePerNight = first?.ratePerNight ?? 7500;
+    const ratePerNight = first?.ratePerNight ?? 0;
     const isVilla = first?.roomCategory === 'Villa';
 
     setAccommodationItems((prev) => [
@@ -323,7 +330,7 @@ export function QuotationBuilderPage({
       {
         id: generateSafeId('acc'),
         rateId: first?.id,
-        resortName: first?.resortName || 'Tadoba Tiger Valley Resort',
+        resortName: first?.resortName || '',
         resortLocation: first?.resortLocation || 'Moharli Gate',
         roomCategory: first?.roomCategory || 'Deluxe Room',
         unitType: isVilla ? 'Villa' : 'Room',
@@ -593,11 +600,6 @@ export function QuotationBuilderPage({
     const zones = Array.from(new Set(activeSafaris.map((s) => s.zoneName)));
     return zones.length > 0 ? zones : ['Moharli Gate (Core)', 'Kolara Gate (Core)', 'Navegaon Gate (Core)', 'Agarzari Gate (Buffer)'];
   }, [activeSafaris]);
-
-  const distinctResorts = useMemo(() => {
-    const names = Array.from(new Set(activeResorts.map((r) => r.resortName)));
-    return names.length > 0 ? names : ['Tadoba Tiger Valley Resort', 'Saras Jungle Retreat', 'Bamboo Forest Eco Lodge'];
-  }, [activeResorts]);
 
   const previewPdfDoc = useMemo(() => {
     if (!previewQuotation) return null;
@@ -1162,19 +1164,15 @@ export function QuotationBuilderPage({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div className="sm:col-span-2">
                         <label className="block text-[11px] text-slate-600 mb-1">Resort Name</label>
-                        <select
+                        <input
+                          type="text"
                           value={a.resortName}
+                          placeholder="Enter any resort, hotel, or villa name"
                           onChange={(e) =>
                             updateAccommodationItem(idx, { resortName: e.target.value }, true)
                           }
                           className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white"
-                        >
-                          {distinctResorts.map((r) => (
-                            <option key={r} value={r}>
-                              {r}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </div>
                       <div>
                         <label className="block text-[11px] text-slate-600 mb-1">Category</label>

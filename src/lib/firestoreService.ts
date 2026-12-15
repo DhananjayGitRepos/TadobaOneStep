@@ -48,9 +48,9 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   agencyName: 'Tadoba One Step Solution',
   logoDataUrl: '',
   officeAddress: 'Moharli Gate Road, Chandrapur, Maharashtra 442404',
-  contactNumber: '+91 98765 43210',
-  whatsappNumber: '+91 98765 43210',
-  emailAddress: 'bookings@tadobaonestepsolution.com',
+  contactNumber: '7888123670 / 7020662744',
+  whatsappNumber: '7888123670',
+  emailAddress: 'tadobaonestepsolution@gmail.com',
   website: 'https://tadobaonestepsolution.com',
   gstNumber: '',
   panNumber: '',
@@ -191,7 +191,17 @@ export async function fetchCompanySettings(): Promise<CompanySettings> {
   try {
     const snap = await getDoc(doc(db, 'companySettings', 'default'));
     if (!snap.exists()) return DEFAULT_COMPANY_SETTINGS;
-    return { ...DEFAULT_COMPANY_SETTINGS, ...(snap.data() as Partial<CompanySettings>) };
+    const merged = { ...DEFAULT_COMPANY_SETTINGS, ...(snap.data() as Partial<CompanySettings>) };
+    if (!merged.contactNumber || merged.contactNumber === '+91 98765 43210') {
+      merged.contactNumber = DEFAULT_COMPANY_SETTINGS.contactNumber;
+    }
+    if (!merged.whatsappNumber || merged.whatsappNumber === '+91 98765 43210') {
+      merged.whatsappNumber = DEFAULT_COMPANY_SETTINGS.whatsappNumber;
+    }
+    if (!merged.emailAddress || merged.emailAddress === 'bookings@tadobaonestepsolution.com') {
+      merged.emailAddress = DEFAULT_COMPANY_SETTINGS.emailAddress;
+    }
+    return merged;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, 'companySettings/default');
   }

@@ -109,8 +109,8 @@ const DEFAULT_STORE: SchedulerStore = {
             ? 'smtp'
             : 'gmail_oauth',
     senderName: process.env.EMAIL_FROM_NAME || 'Tadoba One Step Solution',
-    senderEmail: process.env.GMAIL_USER || process.env.EMAIL_FROM_ADDRESS || 'bookings@tadobaonestepsolution.com',
-    replyToEmail: process.env.GMAIL_USER || process.env.EMAIL_FROM_ADDRESS || 'bookings@tadobaonestepsolution.com',
+    senderEmail: process.env.GMAIL_USER || process.env.EMAIL_FROM_ADDRESS || 'tadobaonestepsolution@gmail.com',
+    replyToEmail: process.env.GMAIL_USER || process.env.EMAIL_FROM_ADDRESS || 'tadobaonestepsolution@gmail.com',
     apiKey: '',
     smtpHost: process.env.SMTP_HOST || '',
     smtpPort: Number(process.env.SMTP_PORT || 587),
@@ -125,9 +125,9 @@ const DEFAULT_STORE: SchedulerStore = {
   },
   agencyBrand: {
     agencyName: 'Tadoba One Step Solution',
-    contactNumber: '',
-    whatsappNumber: '',
-    emailAddress: '',
+    contactNumber: '7888123670 / 7020662744',
+    whatsappNumber: '7888123670',
+    emailAddress: 'tadobaonestepsolution@gmail.com',
     website: '',
     officeAddress: '',
   },
@@ -237,7 +237,7 @@ async function dispatchTransactionalEmail(
   html: string,
   gmailAccessToken?: string,
 ): Promise<{ ok: boolean; providerMessageId?: string; errorMessage?: string }> {
-  const senderEmail = config.senderEmail || 'bookings@tadobaonestepsolution.com';
+  const senderEmail = config.senderEmail || 'tadobaonestepsolution@gmail.com';
   const senderName = config.senderName || 'Tadoba One Step Solution';
   const replyTo = config.replyToEmail || senderEmail;
 

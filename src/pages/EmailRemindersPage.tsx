@@ -70,8 +70,8 @@ export function EmailRemindersPage({
   const [config, setConfig] = useState<ProviderConfigState>({
     provider: 'gmail_oauth',
     senderName: company.agencyName || 'Tadoba One Step Solution',
-    senderEmail: actor.email || company.emailAddress || 'bookings@tadobaonestepsolution.com',
-    replyToEmail: actor.email || company.emailAddress || 'bookings@tadobaonestepsolution.com',
+    senderEmail: company.emailAddress || actor.email || 'tadobaonestepsolution@gmail.com',
+    replyToEmail: company.emailAddress || actor.email || 'tadobaonestepsolution@gmail.com',
     apiKey: '',
     smtpHost: '',
     smtpPort: 587,

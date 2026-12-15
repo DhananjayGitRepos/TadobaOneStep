@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Save, Upload } from 'lucide-react';
 import { saveCompanySettings } from '../lib/firestoreService.ts';
 import type { AppUser, CompanySettings } from '../types/domain.ts';
@@ -13,6 +13,10 @@ export function CompanySettingsPage({ company, actor, onRefresh }: CompanySettin
   const [form, setForm] = useState<CompanySettings>(company);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    setForm(company);
+  }, [company]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
