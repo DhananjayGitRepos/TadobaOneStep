@@ -4,7 +4,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
 import {
   BarChart3,
   CalendarCheck2,
@@ -30,24 +29,18 @@ import {
 import { LoginScreen } from './components/AuthGate.tsx';
 import { BrandCrest } from './components/BrandMark.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import { auth, authFetch, logOut, testConnection } from './lib/firebase.ts';
+import {
+  authFetch,
+  fetchSessionUser,
+  logOut,
+  registerUnauthorizedHandler,
+} from './lib/apiClient.ts';
 import {
   DEFAULT_COMPANY_SETTINGS,
-  fetchActivityLogs,
-  fetchAllUsers,
-  fetchBookings,
-  fetchCompanySettings,
-  fetchCustomers,
-  fetchEmailDashboardData,
-  fetchFinancialLedgers,
-  fetchInvoices,
-  fetchPayments,
-  fetchQuotations,
-  fetchRateMaster,
-  persistServerEmailResultsToFirestore,
-  syncOrCreateUserProfile,
+  fetchWorkspaceBootstrap,
 } from './lib/firestoreService.ts';
 import { formatINR, formatReadableDate } from './lib/formatters.ts';
+import { ensurePdfAssetsReady } from './lib/pdfGenerator.ts';
 import { BookingsPage } from './pages/BookingsPage.tsx';
 import { CompanySettingsPage } from './pages/CompanySettingsPage.tsx';
 import { CustomersPage } from './pages/CustomersPage.tsx';
@@ -140,157 +133,142 @@ function AppWorkspace() {
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const syncedServerOnce = useRef(false);
 
-  const loadAppData = useCallback(async (currentUser: AppUser) => {
+  useEffect(() => {
+    void ensurePdfAssetsReady();
+  }, []);
+
+  const loadAppData = useCallback(async (_currentUser: AppUser) => {
     setLoadingData(true);
     try {
-      const isAdmin = currentUser.role === 'admin';
-      const [
-        comp,
-        custs,
-        rates,
-        qtns,
-        invs,
-        pays,
-        bkgs,
-        emailData,
-        acts,
-        allUsers,
-        finLedgers,
-      ] = await Promise.all([
-        fetchCompanySettings(),
-        fetchCustomers(),
-        fetchRateMaster(isAdmin),
-        fetchQuotations(),
-        fetchInvoices(),
-        fetchPayments(),
-        fetchBookings(),
-        fetchEmailDashboardData(),
-        fetchActivityLogs(),
-        isAdmin ? fetchAllUsers() : Promise.resolve([]),
-        isAdmin ? fetchFinancialLedgers() : Promise.resolve([]),
-      ]);
+      const data = await fetchWorkspaceBootstrap();
+      setCompany(data.companySettings);
+      setCustomers(data.customers);
+      setSafariRates(data.safariRates);
+      setResortRates(data.resortRates);
+      setServiceRates(data.serviceRates);
+      setInternalCosts(data.internalCosts);
+      setRateHistory(data.rateHistory);
+      setQuotations(data.quotations);
+      setInvoices(data.invoices);
+      setPayments(data.payments);
+      setBookings(data.bookings);
+      setBookingHistory(data.bookingHistory);
+      setReminders(data.reminders);
+      setEmailLogs(data.emailLogs);
+      setActivityLogs(data.activityLogs);
+      setUsers(data.users);
+      setLedgers(data.ledgers);
 
-      setCompany(comp);
-      setCustomers(custs);
-      setSafariRates(rates.safariRates);
-      setResortRates(rates.resortRates);
-      setServiceRates(rates.serviceRates);
-      setInternalCosts(rates.internalCosts);
-      setRateHistory(rates.rateHistory);
-      setQuotations(qtns);
-      setInvoices(invs);
-      setPayments(pays);
-      setBookings(bkgs.bookings);
-      setBookingHistory(bkgs.bookingHistory);
-      setReminders(emailData.reminders);
-      setEmailLogs(emailData.logs);
-      setActivityLogs(acts);
-      setUsers(allUsers);
-      setLedgers(finLedgers);
-
-      // Background sync with server-side email scheduler so offline-sent emails reflect in Firestore
       if (!syncedServerOnce.current) {
         syncedServerOnce.current = true;
-        void (async () => {
-          try {
-            const syncBookings = bkgs.bookings.filter((b) =>
-              ['Confirmed', 'Partially Paid', 'Fully Paid', 'Cancelled'].includes(b.status),
-            );
-            if (syncBookings.length > 0) {
-              await authFetch('/api/email/sync-bookings', {
-                method: 'POST',
-                body: JSON.stringify({
-                  bookings: syncBookings.map((b) => ({
-                    bookingId: b.id,
-                    bookingCode: b.bookingCode,
-                    customerId: b.customerId,
-                    customerName: b.customerName,
-                    emailAddress: b.customerEmail,
-                    tourStartDate: b.tourStartDate,
-                    tourEndDate: b.tourEndDate,
-                    adults: b.adults,
-                    children: b.children,
-                    totalGuests: b.totalGuests,
-                    safariEntries: b.safariEntries.map((s) => ({
-                      safariDate: s.safariDate,
-                      zoneName: s.zoneName,
-                      shift: s.shift,
-                      gypsyCount: s.gypsyCount,
-                    })),
-                    accommodationEntries: b.accommodationEntries.map((a) => ({
-                      resortName: a.resortName,
-                      roomCategory: a.roomCategory,
-                      checkInDate: a.checkInDate,
-                      checkOutDate: a.checkOutDate,
-                      roomsCount: a.roomsCount,
-                      villasCount: a.villasCount,
-                      mealPlan: a.mealPlan,
-                    })),
-                    status: b.status,
-                  })),
-                  agencyBrand: {
-                    agencyName: comp.agencyName,
-                    contactNumber: comp.contactNumber,
-                    whatsappNumber: comp.whatsappNumber,
-                    emailAddress: comp.emailAddress,
-                    website: comp.website,
-                    officeAddress: comp.officeAddress,
-                  },
-                }),
-              });
-            }
-            const statusResp = await authFetch('/api/email/status');
-            if (statusResp.ok) {
-              const payload = (await statusResp.json()) as {
-                jobs?: Parameters<typeof persistServerEmailResultsToFirestore>[0];
-                logs?: Parameters<typeof persistServerEmailResultsToFirestore>[1];
-              };
-              if (payload.jobs?.length || payload.logs?.length) {
-                await persistServerEmailResultsToFirestore(
-                  payload.jobs || [],
-                  payload.logs || [],
-                );
-                const freshEmail = await fetchEmailDashboardData();
-                setReminders(freshEmail.reminders);
-                setEmailLogs(freshEmail.logs);
-              }
-            }
-          } catch {
-            // Non-blocking background sync
-          }
-        })();
+        const syncBookings = data.bookings.filter((b) =>
+          ['Confirmed', 'Partially Paid', 'Fully Paid', 'Cancelled'].includes(b.status),
+        );
+        if (syncBookings.length > 0) {
+          void authFetch('/api/email/sync-bookings', {
+            method: 'POST',
+            body: JSON.stringify({
+              bookings: syncBookings.map((b) => ({
+                bookingId: b.id,
+                bookingCode: b.bookingCode,
+                customerId: b.customerId,
+                customerName: b.customerName,
+                emailAddress: b.customerEmail,
+                tourStartDate: b.tourStartDate,
+                tourEndDate: b.tourEndDate,
+                adults: b.adults,
+                children: b.children,
+                totalGuests: b.totalGuests,
+                safariEntries: b.safariEntries.map((s) => ({
+                  safariDate: s.safariDate,
+                  zoneName: s.zoneName,
+                  shift: s.shift,
+                  gypsyCount: s.gypsyCount,
+                })),
+                accommodationEntries: b.accommodationEntries.map((a) => ({
+                  resortName: a.resortName,
+                  roomCategory: a.roomCategory,
+                  checkInDate: a.checkInDate,
+                  checkOutDate: a.checkOutDate,
+                  roomsCount: a.roomsCount,
+                  villasCount: a.villasCount,
+                  mealPlan: a.mealPlan,
+                })),
+                status: b.status,
+              })),
+              agencyBrand: {
+                agencyName: data.companySettings.agencyName,
+                contactNumber: data.companySettings.contactNumber,
+                whatsappNumber: data.companySettings.whatsappNumber,
+                emailAddress: data.companySettings.emailAddress,
+                website: data.companySettings.website,
+                officeAddress: data.companySettings.officeAddress,
+              },
+            }),
+          }).catch(() => undefined);
+        }
       }
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Unable to load workspace data.');
     } finally {
       setLoadingData(false);
     }
   }, []);
 
   useEffect(() => {
-    void testConnection();
-    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
-      setAuthError('');
-      if (!firebaseUser) {
-        setActor(null);
-        setAuthReady(true);
-        syncedServerOnce.current = false;
-        return;
-      }
-      try {
-        const profile = await syncOrCreateUserProfile(
-          firebaseUser.uid,
-          firebaseUser.email || '',
-          firebaseUser.displayName || '',
-        );
-        setActor(profile);
-        setAuthReady(true);
-        await loadAppData(profile);
-      } catch (err) {
-        setAuthError(err instanceof Error ? err.message : 'Unable to verify user profile.');
-        setAuthReady(true);
-      }
+    registerUnauthorizedHandler(() => {
+      setActor(null);
+      syncedServerOnce.current = false;
+      setAuthError('Your session expired. Please sign in again with a fresh OTP.');
     });
-    return () => unsub();
+    return () => registerUnauthorizedHandler(null);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const restoreSession = async () => {
+      setAuthError('');
+      try {
+        const session = await fetchSessionUser();
+        if (!active) return;
+        if (!session.authenticated || !session.user) {
+          setActor(null);
+          setAuthReady(true);
+          syncedServerOnce.current = false;
+          return;
+        }
+        setActor(session.user);
+        setAuthReady(true);
+        await loadAppData(session.user);
+      } catch (err) {
+        if (!active) return;
+        setAuthError(err instanceof Error ? err.message : 'Unable to verify session.');
+        setAuthReady(true);
+      }
+    };
+    void restoreSession();
+    return () => {
+      active = false;
+    };
   }, [loadAppData]);
+
+  const handleOtpAuthenticated = useCallback(
+    async (user: AppUser) => {
+      setAuthError('');
+      setActor(user);
+      setAuthReady(true);
+      syncedServerOnce.current = false;
+      await loadAppData(user);
+    },
+    [loadAppData],
+  );
+
+  const handleSignOut = useCallback(async () => {
+    await logOut();
+    setActor(null);
+    setRoute('dashboard');
+    syncedServerOnce.current = false;
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -414,12 +392,19 @@ function AppWorkspace() {
   }
 
   if (!actor) {
-    return <LoginScreen errorMsg={authError} />;
+    return (
+      <LoginScreen
+        errorMsg={authError}
+        onAuthenticated={(u) => void handleOtpAuthenticated(u)}
+      />
+    );
   }
 
-  const isAdmin = true;
-  const visibleNavItems = NAV_ITEMS;
-  const activeRoute: AppRoute = route;
+  const isAdmin = actor.role === 'admin';
+  const visibleNavItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const currentNav = NAV_ITEMS.find((item) => item.id === route);
+  const activeRoute: AppRoute =
+    currentNav?.adminOnly && !isAdmin ? 'dashboard' : route;
 
   return (
     <div className="min-h-screen bg-[#F7F8F7] flex text-slate-900">
@@ -444,10 +429,10 @@ function AppWorkspace() {
             className="flex items-center gap-2.5 text-left min-w-0"
           >
             <img
-              src={company.logoDataUrl || '/src/assets/images/tadoba_agency_logo_1797351827329.jpg'}
+              src={company.logoDataUrl || '/assets/aistudio/WhatsApp_Image_2026-12-16_at_8.59.05_PM_9dfb5eaa.jpeg'}
               alt={company.agencyName}
               referrerPolicy="no-referrer"
-              className="w-9 h-9 rounded-lg object-contain bg-white p-0.5 shrink-0"
+              className="w-9 h-9 rounded-full object-cover shrink-0"
             />
             <div className="min-w-0">
               <div className="text-sm font-semibold text-white truncate font-display leading-tight">
@@ -505,7 +490,7 @@ function AppWorkspace() {
           </div>
           <button
             type="button"
-            onClick={() => void logOut()}
+            onClick={() => void handleSignOut()}
             className="mt-1 w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-white/80 hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap"
           >
             <LogOut className="w-4 h-4 shrink-0" />

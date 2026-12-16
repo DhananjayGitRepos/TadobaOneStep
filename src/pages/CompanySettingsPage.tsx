@@ -75,10 +75,10 @@ export function CompanySettingsPage({ company, actor, onRefresh }: CompanySettin
       <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-xl p-6 space-y-6 text-xs">
         <div className="flex flex-wrap items-center gap-5 pb-5 border-b border-slate-100">
           <img
-            src={form.logoDataUrl || '/src/assets/images/tadoba_agency_logo_1797351827329.jpg'}
+            src={form.logoDataUrl || '/assets/aistudio/WhatsApp_Image_2026-12-16_at_8.59.05_PM_9dfb5eaa.jpeg'}
             alt="TADOBA ONE STEP SOLUTION logo"
             referrerPolicy="no-referrer"
-            className="w-16 h-16 object-contain rounded-lg border border-slate-200 bg-white p-1"
+            className="w-16 h-16 object-cover rounded-full border border-slate-200"
           />
           <div className="space-y-2">
             <div className="font-semibold text-slate-900">Agency Logo</div>
@@ -120,6 +120,15 @@ export function CompanySettingsPage({ company, actor, onRefresh }: CompanySettin
               onChange={(e) => setForm({ ...form, authorizedSignatory: e.target.value })}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg"
             />
+            <div className="mt-1.5 px-3 py-1.5 bg-[#FAFBF9] border border-slate-200 rounded-lg flex items-center justify-between">
+              <span className="text-[11px] text-slate-500">PDF Signature Preview:</span>
+              <span
+                style={{ fontFamily: '"Great Vibes", "Brush Script MT", cursive' }}
+                className="text-2xl text-[#1B4332] leading-none"
+              >
+                {form.authorizedSignatory || 'Suyog Bhoyar'}
+              </span>
+            </div>
           </div>
           <div>
             <label className="block font-medium text-slate-700 mb-1">Contact Number</label>

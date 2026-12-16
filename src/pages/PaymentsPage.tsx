@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FileText, Plus, Search, X } from 'lucide-react';
 import { PdfPreviewModal } from '../components/PdfPreviewModal.tsx';
 import { recordInvoicePayment } from '../lib/firestoreService.ts';
 import { formatINR, formatReadableDate, todayIso } from '../lib/formatters.ts';
-import { generatePaymentReceiptPdf } from '../lib/pdfGenerator.ts';
+import { arePdfAssetsReady, ensurePdfAssetsReady, generatePaymentReceiptPdf } from '../lib/pdfGenerator.ts';
 import type { AppUser, CompanySettings, Invoice, Payment, PaymentMode } from '../types/domain.ts';
 
 interface PaymentsPageProps {
@@ -32,6 +32,13 @@ export function PaymentsPage({
   const [isRefund, setIsRefund] = useState(false);
   const [saving, setSaving] = useState(false);
   const [previewPayment, setPreviewPayment] = useState<Payment | null>(null);
+  const [pdfAssetsReady, setPdfAssetsReady] = useState(() => arePdfAssetsReady());
+
+  useEffect(() => {
+    if (!pdfAssetsReady) {
+      void ensurePdfAssetsReady().then(() => setPdfAssetsReady(true));
+    }
+  }, [pdfAssetsReady]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -85,9 +92,10 @@ export function PaymentsPage({
 
   const previewPdfDoc = useMemo(() => {
     if (!previewPayment) return null;
+    void pdfAssetsReady;
     const inv = invoices.find((i) => i.id === previewPayment.invoiceId);
     return generatePaymentReceiptPdf(previewPayment, inv, company);
-  }, [previewPayment, invoices, company]);
+  }, [previewPayment, invoices, company, pdfAssetsReady]);
 
   return (
     <div className="space-y-5">

@@ -3,7 +3,7 @@ import { Download, ExternalLink, Mail, MessageCircle, Printer, X } from 'lucide-
 import type jsPDF from 'jspdf';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
-import { sendPdfViaGmailApi } from '../lib/firebase.ts';
+import { sendPdfViaEmailApi } from '../lib/apiClient.ts';
 import {
   downloadPdfReliably,
   prepareServerPdfUrl,
@@ -211,7 +211,7 @@ export function PdfPreviewModal({
     setShareNote('');
     try {
       const dataUri = pdfDoc.output('datauristring');
-      const res = await sendPdfViaGmailApi({
+      const res = await sendPdfViaEmailApi({
         toEmail: recipientEmail.trim(),
         subject: subjectText.trim() || title,
         bodyText: emailBody || whatsappMessage,
@@ -219,9 +219,9 @@ export function PdfPreviewModal({
         pdfBase64: dataUri,
       });
       setGmailModalOpen(false);
-      setShareNote(`PDF attached and sent via Gmail to ${recipientEmail} (ID: ${res.id}).`);
+      setShareNote(`PDF attached and sent via Gmail SMTP to ${recipientEmail} (ID: ${res.id}).`);
     } catch (err) {
-      setShareNote(err instanceof Error ? err.message : 'Unable to send via Gmail.');
+      setShareNote(err instanceof Error ? err.message : 'Unable to send email via Gmail SMTP.');
     } finally {
       setSendingGmail(false);
     }
@@ -413,14 +413,15 @@ export function PdfPreviewModal({
             >
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-semibold text-slate-900">
-                  Send PDF via Gmail?
+                  Send PDF via Email?
                 </h4>
                 <button type="button" onClick={() => setGmailModalOpen(false)}>
                   <X className="w-4 h-4 text-slate-500" />
                 </button>
               </div>
               <p className="text-slate-600 leading-relaxed">
-                This will send <strong>{filename}</strong> directly from your connected Gmail account.
+                This will send <strong>{filename}</strong> directly from{' '}
+                <strong>tadobaonestepsolution@gmail.com</strong> via Gmail SMTP.
               </p>
               <div>
                 <label className="block font-medium text-slate-700 mb-1">Recipient Email *</label>

@@ -10,7 +10,7 @@ import {
   isWeekendDate,
   todayIso,
 } from '../lib/formatters.ts';
-import { generateQuotationPdf } from '../lib/pdfGenerator.ts';
+import { arePdfAssetsReady, ensurePdfAssetsReady, generateQuotationPdf } from '../lib/pdfGenerator.ts';
 import type {
   AdditionalServiceItem,
   AppUser,
@@ -65,6 +65,13 @@ export function QuotationBuilderPage({
   const activeSafaris = useMemo(() => safariRates.filter((s) => s.active), [safariRates]);
   const activeResorts = useMemo(() => resortRates.filter((r) => r.active), [resortRates]);
   const activeServices = useMemo(() => serviceRates.filter((s) => s.active), [serviceRates]);
+
+  const [pdfAssetsReady, setPdfAssetsReady] = useState(arePdfAssetsReady);
+  useEffect(() => {
+    if (!pdfAssetsReady) {
+      void ensurePdfAssetsReady().then(() => setPdfAssetsReady(true));
+    }
+  }, [pdfAssetsReady]);
 
   const [quotationId, setQuotationId] = useState<string | undefined>(undefined);
   const [quotationNumber, setQuotationNumber] = useState<string | undefined>(undefined);
@@ -169,16 +176,16 @@ export function QuotationBuilderPage({
     const found = customers.find((c) => c.id === cid);
     if (found) {
       setCustomerSnapshot({
-        customerCode: found.customerCode,
-        name: found.name,
-        mobile: found.mobile,
-        whatsapp: found.whatsapp,
-        email: found.email,
-        address: found.address,
-        city: found.city,
-        state: found.state,
-        country: found.country,
-        gstNumber: found.gstNumber,
+        customerCode: found.customerCode || '',
+        name: found.name || '',
+        mobile: found.mobile || '',
+        whatsapp: found.whatsapp || '',
+        email: found.email || '',
+        address: found.address || '',
+        city: found.city || '',
+        state: found.state || '',
+        country: found.country || 'India',
+        gstNumber: found.gstNumber || '',
       });
     }
   };
@@ -240,7 +247,7 @@ export function QuotationBuilderPage({
       ...prev,
       {
         id: generateSafeId('si'),
-        rateId: first?.id,
+        rateId: first?.id || '',
         safariDate: date,
         shift: first?.shift || 'Morning',
         zoneName: first?.zoneName || 'Moharli Gate (Core)',
@@ -329,7 +336,7 @@ export function QuotationBuilderPage({
       ...prev,
       {
         id: generateSafeId('acc'),
-        rateId: first?.id,
+        rateId: first?.id || '',
         resortName: first?.resortName || '',
         resortLocation: first?.resortLocation || 'Moharli Gate',
         roomCategory: first?.roomCategory || 'Deluxe Room',
@@ -412,7 +419,7 @@ export function QuotationBuilderPage({
       ...prev,
       {
         id: generateSafeId('srv'),
-        rateId: first?.id,
+        rateId: first?.id || '',
         serviceName: first?.serviceName || 'Custom Service',
         description: first?.description || '',
         quantity: qty,
@@ -603,8 +610,9 @@ export function QuotationBuilderPage({
 
   const previewPdfDoc = useMemo(() => {
     if (!previewQuotation) return null;
+    void pdfAssetsReady;
     return generateQuotationPdf(previewQuotation, company);
-  }, [previewQuotation, company]);
+  }, [previewQuotation, company, pdfAssetsReady]);
 
   return (
     <div className="space-y-6">

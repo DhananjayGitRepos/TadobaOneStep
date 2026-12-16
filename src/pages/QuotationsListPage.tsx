@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRightLeft,
   CalendarCheck2,
@@ -17,7 +17,7 @@ import {
   updateQuotationStatus,
 } from '../lib/firestoreService.ts';
 import { formatINR, formatReadableDate, todayIso } from '../lib/formatters.ts';
-import { generateQuotationPdf } from '../lib/pdfGenerator.ts';
+import { arePdfAssetsReady, ensurePdfAssetsReady, generateQuotationPdf } from '../lib/pdfGenerator.ts';
 import type {
   AppUser,
   CompanySettings,
@@ -59,6 +59,12 @@ export function QuotationsListPage({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [previewQuote, setPreviewQuote] = useState<Quotation | null>(null);
+  const [pdfAssetsReady, setPdfAssetsReady] = useState(arePdfAssetsReady);
+  useEffect(() => {
+    if (!pdfAssetsReady) {
+      void ensurePdfAssetsReady().then(() => setPdfAssetsReady(true));
+    }
+  }, [pdfAssetsReady]);
   const [busyId, setBusyId] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -154,8 +160,9 @@ export function QuotationsListPage({
 
   const previewPdfDoc = useMemo(() => {
     if (!previewQuote) return null;
+    void pdfAssetsReady;
     return generateQuotationPdf(previewQuote, company);
-  }, [previewQuote, company]);
+  }, [previewQuote, company, pdfAssetsReady]);
 
   return (
     <div className="space-y-5">

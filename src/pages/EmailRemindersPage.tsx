@@ -10,15 +10,8 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import {
-  authFetch,
-  connectGmailAccess,
-  hasGmailAccessToken,
-} from '../lib/firebase.ts';
-import {
-  persistServerEmailResultsToFirestore,
-  saveCompanySettings,
-} from '../lib/firestoreService.ts';
+import { authFetch } from '../lib/apiClient.ts';
+import { saveCompanySettings } from '../lib/firestoreService.ts';
 import { formatReadableDate, formatTimestamp, todayIso } from '../lib/formatters.ts';
 import type {
   AppUser,
@@ -38,7 +31,7 @@ interface EmailRemindersPageProps {
 }
 
 interface ProviderConfigState {
-  provider: 'gmail_oauth' | 'gmail_smtp' | 'resend' | 'sendgrid' | 'smtp' | 'simulation';
+  provider: 'gmail_smtp' | 'resend' | 'sendgrid' | 'smtp' | 'simulation';
   senderName: string;
   senderEmail: string;
   replyToEmail: string;
@@ -68,14 +61,14 @@ export function EmailRemindersPage({
   const isAdmin = actor.role === 'admin';
   const [tab, setTab] = useState<'schedule' | 'logs' | 'settings'>('schedule');
   const [config, setConfig] = useState<ProviderConfigState>({
-    provider: 'gmail_oauth',
+    provider: 'gmail_smtp',
     senderName: company.agencyName || 'Tadoba One Step Solution',
-    senderEmail: company.emailAddress || actor.email || 'tadobaonestepsolution@gmail.com',
-    replyToEmail: company.emailAddress || actor.email || 'tadobaonestepsolution@gmail.com',
+    senderEmail: 'tadobaonestepsolution@gmail.com',
+    replyToEmail: company.emailAddress || 'tadobaonestepsolution@gmail.com',
     apiKey: '',
-    smtpHost: '',
+    smtpHost: 'smtp.gmail.com',
     smtpPort: 587,
-    smtpUser: actor.email || '',
+    smtpUser: 'tadobaonestepsolution@gmail.com',
     smtpPass: '',
     smtpSecure: false,
     hasApiKey: false,
@@ -88,7 +81,6 @@ export function EmailRemindersPage({
       'Your Tadoba Wildlife Safari Adventure is Just [Days] Days Away!',
     emailTemplateIntro: company.emailTemplateIntro || '',
   });
-  const [gmailConnected, setGmailConnected] = useState(hasGmailAccessToken());
   const [testEmailAddress, setTestEmailAddress] = useState(actor.email);
   const [previewHtml, setPreviewHtml] = useState<{ subject: string; html: string } | null>(null);
   const [confirmAction, setConfirmAction] = useState<
@@ -106,7 +98,7 @@ export function EmailRemindersPage({
         ['Confirmed', 'Partially Paid', 'Fully Paid', 'Cancelled'].includes(b.status),
       );
       if (confirmedBookings.length > 0) {
-        const resp = await authFetch('/api/email/sync-bookings', {
+        await authFetch('/api/email/sync-bookings', {
           method: 'POST',
           body: JSON.stringify({
             bookings: confirmedBookings.map((b) => ({
@@ -147,15 +139,6 @@ export function EmailRemindersPage({
             },
           }),
         });
-        if (resp.ok) {
-          const data = (await resp.json()) as { jobs?: unknown[]; logs?: unknown[] };
-          if (data.jobs && data.logs) {
-            await persistServerEmailResultsToFirestore(
-              data.jobs as Parameters<typeof persistServerEmailResultsToFirestore>[0],
-              data.logs as Parameters<typeof persistServerEmailResultsToFirestore>[1],
-            );
-          }
-        }
       }
 
       const cfgResp = await authFetch('/api/email/config');
@@ -254,34 +237,12 @@ export function EmailRemindersPage({
     }
   };
 
-  const ensureGmailReadyIfNeeded = async () => {
-    if (config.provider === 'gmail_oauth' && !hasGmailAccessToken()) {
-      await connectGmailAccess();
-      setGmailConnected(true);
-    }
-  };
-
-  const handleConnectGmail = async () => {
-    setBusy(true);
-    setNotice('');
-    try {
-      await connectGmailAccess();
-      setGmailConnected(true);
-      setNotice(`Gmail connected for ${actor.email}.`);
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Could not connect Gmail account.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const executeSendManual = async (r: TourReminderSetting) => {
     const b = bookings.find((bk) => bk.id === r.bookingId);
     if (!b) return;
     setBusy(true);
     setNotice('');
     try {
-      await ensureGmailReadyIfNeeded();
       const resp = await authFetch('/api/email/send-now', {
         method: 'POST',
         body: JSON.stringify({
@@ -313,13 +274,7 @@ export function EmailRemindersPage({
           },
         }),
       });
-      const data = (await resp.json()) as { ok: boolean; job?: unknown; log?: unknown };
-      if (data.job && data.log) {
-        await persistServerEmailResultsToFirestore(
-          [data.job as Parameters<typeof persistServerEmailResultsToFirestore>[0][number]],
-          [data.log as Parameters<typeof persistServerEmailResultsToFirestore>[1][number]],
-        );
-      }
+      const data = (await resp.json()) as { ok: boolean };
       await onRefresh();
       setNotice(
         data.ok
@@ -334,32 +289,21 @@ export function EmailRemindersPage({
   };
 
   const handleSendManual = (r: TourReminderSetting) => {
-    if (config.provider === 'gmail_oauth') {
-      setConfirmAction({
-        type: 'manual',
-        reminder: r,
-        title: 'Send Welcome Email via Gmail?',
-        details: `Send tour welcome itinerary email for booking ${r.bookingCode} (${r.customerName}) to ${r.emailAddress || 'customer email'} using your Gmail account?`,
-      });
-      return;
-    }
-    void executeSendManual(r);
+    setConfirmAction({
+      type: 'manual',
+      reminder: r,
+      title: 'Send Welcome Email?',
+      details: `Send tour welcome itinerary email for booking ${r.bookingCode} (${r.customerName}) to ${r.emailAddress || 'customer email'} via Gmail SMTP?`,
+    });
   };
 
   const handleCancelReminder = async (r: TourReminderSetting) => {
     setBusy(true);
     try {
-      const resp = await authFetch('/api/email/cancel', {
+      await authFetch('/api/email/cancel', {
         method: 'POST',
         body: JSON.stringify({ bookingId: r.bookingId }),
       });
-      const data = (await resp.json()) as { job?: unknown };
-      if (data.job) {
-        await persistServerEmailResultsToFirestore(
-          [data.job as Parameters<typeof persistServerEmailResultsToFirestore>[0][number]],
-          [],
-        );
-      }
       await onRefresh();
       setNotice(`Cancelled scheduled reminder for ${r.bookingCode}.`);
     } finally {
@@ -371,20 +315,11 @@ export function EmailRemindersPage({
     setBusy(true);
     setNotice('');
     try {
-      await ensureGmailReadyIfNeeded();
       await syncWithServer();
       const resp = await authFetch('/api/email/run-scheduler', { method: 'POST' });
       const data = (await resp.json()) as {
         summary?: { processed: number; sent: number; failed: number; skipped: number };
-        jobs?: unknown[];
-        logs?: unknown[];
       };
-      if (data.jobs && data.logs) {
-        await persistServerEmailResultsToFirestore(
-          data.jobs as Parameters<typeof persistServerEmailResultsToFirestore>[0],
-          data.logs as Parameters<typeof persistServerEmailResultsToFirestore>[1],
-        );
-      }
       await onRefresh();
       const s = data.summary;
       setNotice(
@@ -400,15 +335,11 @@ export function EmailRemindersPage({
   };
 
   const handleRunScheduler = () => {
-    if (config.provider === 'gmail_oauth') {
-      setConfirmAction({
-        type: 'scheduler',
-        title: 'Send Due Tour Reminders via Gmail?',
-        details: `Dispatch all due welcome reminder emails (${stats.scheduledCount} scheduled reminder(s) checked) through your connected Gmail account?`,
-      });
-      return;
-    }
-    void executeRunScheduler();
+    setConfirmAction({
+      type: 'scheduler',
+      title: 'Run Due Tour Reminders?',
+      details: `Dispatch all due welcome reminder emails (${stats.scheduledCount} scheduled reminder(s) checked)?`,
+    });
   };
 
   const handleSaveConfig = async (e: React.FormEvent) => {
@@ -452,7 +383,6 @@ export function EmailRemindersPage({
     setBusy(true);
     setNotice('');
     try {
-      await ensureGmailReadyIfNeeded();
       const resp = await authFetch('/api/email/test', {
         method: 'POST',
         body: JSON.stringify({ toEmail }),
@@ -460,7 +390,7 @@ export function EmailRemindersPage({
       const data = (await resp.json()) as { ok: boolean; error?: string; provider?: string; providerMessageId?: string };
       setNotice(
         data.ok
-          ? `Test email dispatched via ${data.provider === 'gmail_oauth' ? 'Gmail' : data.provider === 'gmail_smtp' ? 'Gmail SMTP' : data.provider} (Ref: ${data.providerMessageId}).`
+          ? `Test email dispatched via ${data.provider === 'gmail_smtp' ? 'Gmail SMTP' : data.provider} (Ref: ${data.providerMessageId}).`
           : `Test email failed: ${data.error}`,
       );
     } catch (err) {
@@ -471,16 +401,12 @@ export function EmailRemindersPage({
   };
 
   const handleSendTest = () => {
-    if (config.provider === 'gmail_oauth') {
-      setConfirmAction({
-        type: 'test',
-        toEmail: testEmailAddress,
-        title: 'Send Test Email via Gmail?',
-        details: `Send a sample Tadoba tour welcome email to ${testEmailAddress} from your connected Gmail account?`,
-      });
-      return;
-    }
-    void executeSendTest(testEmailAddress);
+    setConfirmAction({
+      type: 'test',
+      toEmail: testEmailAddress,
+      title: 'Send Test Email?',
+      details: `Send a sample Tadoba tour welcome email to ${testEmailAddress} from tadobaonestepsolution@gmail.com?`,
+    });
   };
 
   const handleConfirmSendAction = async () => {
@@ -502,21 +428,6 @@ export function EmailRemindersPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {config.provider === 'gmail_oauth' && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleConnectGmail()}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border ${
-                gmailConnected
-                  ? 'border-[#16A34A]/40 bg-[#F2F7F5] text-[#1B4332]'
-                  : 'border-[#7C5836] bg-[#FAF7F2] text-[#7C5836] hover:bg-[#F4EDE4]'
-              }`}
-            >
-              <Mail className="w-3.5 h-3.5" />
-              {gmailConnected ? `Gmail Connected (${actor.email})` : 'Connect Gmail Account'}
-            </button>
-          )}
           {isAdmin && (
             <button
               type="button"
@@ -756,8 +667,7 @@ export function EmailRemindersPage({
                   }
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg"
                 >
-                  <option value="gmail_oauth">Gmail (Connected Google Account)</option>
-                  <option value="gmail_smtp">Gmail SMTP (App Password for 24/7 Auto-Send)</option>
+                  <option value="gmail_smtp">Gmail SMTP (smtp.gmail.com:587 STARTTLS)</option>
                   <option value="resend">Resend API</option>
                   <option value="sendgrid">SendGrid API</option>
                   <option value="smtp">Amazon SES / Custom SMTP</option>
@@ -791,25 +701,6 @@ export function EmailRemindersPage({
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg"
                 />
               </div>
-
-              {config.provider === 'gmail_oauth' && (
-                <div className="sm:col-span-2 p-3.5 rounded-lg border border-slate-200 bg-[#FAFBF9] flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-xs text-slate-600">
-                    <div className="font-semibold text-slate-900">Google Account Gmail Integration</div>
-                    <div>
-                      Sends emails directly from your connected Gmail account. For unattended 24/7 sending when logged out, select{' '}
-                      <strong>Gmail SMTP (App Password)</strong>.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleConnectGmail()}
-                    className="px-3 py-1.5 rounded-lg bg-[#1B4332] text-white text-xs font-medium hover:bg-[#143326] whitespace-nowrap"
-                  >
-                    {gmailConnected ? 'Reconnect Gmail' : 'Connect Gmail'}
-                  </button>
-                </div>
-              )}
 
               {config.provider === 'gmail_smtp' && (
                 <>
@@ -1019,7 +910,7 @@ export function EmailRemindersPage({
                 onClick={() => void handleConfirmSendAction()}
                 className="px-4 py-2 text-xs font-medium bg-[#1B4332] text-white rounded-lg hover:bg-[#143326]"
               >
-                Confirm &amp; Send via Gmail
+                Confirm &amp; Send Email
               </button>
             </div>
           </div>

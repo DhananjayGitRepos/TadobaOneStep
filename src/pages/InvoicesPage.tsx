@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CreditCard, FileText, Plus, Search, X } from 'lucide-react';
 import { PdfPreviewModal } from '../components/PdfPreviewModal.tsx';
 import { createDirectInvoice, recordInvoicePayment } from '../lib/firestoreService.ts';
 import { addDaysIso, calculateNightsBetween, formatINR, formatReadableDate, todayIso } from '../lib/formatters.ts';
-import { generateInvoicePdf } from '../lib/pdfGenerator.ts';
+import { arePdfAssetsReady, ensurePdfAssetsReady, generateInvoicePdf } from '../lib/pdfGenerator.ts';
 import type {
   AppUser,
   CompanySettings,
@@ -35,6 +35,12 @@ export function InvoicesPage({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [previewInv, setPreviewInv] = useState<Invoice | null>(null);
+  const [pdfAssetsReady, setPdfAssetsReady] = useState(arePdfAssetsReady);
+  useEffect(() => {
+    if (!pdfAssetsReady) {
+      void ensurePdfAssetsReady().then(() => setPdfAssetsReady(true));
+    }
+  }, [pdfAssetsReady]);
   const [payModalInv, setPayModalInv] = useState<Invoice | null>(null);
   const [payForm, setPayForm] = useState({
     amount: 0,
@@ -194,8 +200,9 @@ export function InvoicesPage({
 
   const previewPdfDoc = useMemo(() => {
     if (!previewInv) return null;
+    void pdfAssetsReady;
     return generateInvoicePdf(previewInv, company);
-  }, [previewInv, company]);
+  }, [previewInv, company, pdfAssetsReady]);
 
   return (
     <div className="space-y-5">

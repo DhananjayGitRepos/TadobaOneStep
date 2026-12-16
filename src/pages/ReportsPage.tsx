@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { formatINR } from '../lib/formatters.ts';
-import { downloadPdfReliably, generateTableReportPdf } from '../lib/pdfGenerator.ts';
+import { downloadPdfReliably, ensurePdfAssetsReady, generateTableReportPdf } from '../lib/pdfGenerator.ts';
 import type {
   AppUser,
   Booking,
@@ -304,7 +304,8 @@ export function ReportsPage({
     URL.revokeObjectURL(url);
   };
 
-  const exportPdf = () => {
+  const exportPdf = async () => {
+    await ensurePdfAssetsReady();
     const pdf = generateTableReportPdf(
       reportData.title,
       `Date Filter: ${fromDate || 'All'} to ${toDate || 'All'}`,
